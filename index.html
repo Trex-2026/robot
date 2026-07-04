@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>桌面 AI 语音陪伴机器人 · 项目构想</title>
+<meta name="description" content="用 ESP32 / M5Stack 开源硬件 + 大模型，做一台会讲广东话、会提醒、会记得你的桌面陪伴机器人。这是一个从 0 到 1 的项目。" />
+<style>
+  :root{
+    --paper:#EAECE7;
+    --surface:#F7F8F5;
+    --surface-2:#FDFEFC;
+    --ink:#17211F;
+    --ink-2:#586159;
+    --ink-3:#8A928A;
+    --teal:#0B7767;
+    --teal-deep:#075244;
+    --copper:#B25E37;
+    --line:#D6DAD3;
+    --line-strong:#C2C8C0;
+    --mono:ui-monospace,"SF Mono","JetBrains Mono","Cascadia Code",Consolas,"Liberation Mono",monospace;
+    --sans:"PingFang SC","Microsoft YaHei","Hiragino Sans GB","Noto Sans CJK SC",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    margin:0;background:var(--paper);color:var(--ink);
+    font-family:var(--sans);font-size:17px;line-height:1.68;
+    -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  }
+  .wrap{max-width:940px;margin:0 auto;padding:0 24px;}
+  a{color:var(--teal-deep);text-decoration:none;border-bottom:1px solid var(--line-strong);}
+  a:hover{border-color:var(--teal);}
+  a:focus-visible,button:focus-visible{outline:2px solid var(--teal);outline-offset:3px;border-radius:2px;}
+  code,.mono{font-family:var(--mono);}
+  .chip{
+    font-family:var(--mono);font-size:12.5px;letter-spacing:.02em;
+    color:var(--teal-deep);background:rgba(11,119,103,.08);
+    border:1px solid rgba(11,119,103,.2);border-radius:3px;padding:2px 7px;white-space:nowrap;
+  }
+  .eyebrow{
+    font-family:var(--mono);font-size:12.5px;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--teal-deep);display:inline-flex;align-items:center;gap:9px;
+  }
+  .eyebrow::before{content:"";width:22px;height:1px;background:var(--copper);display:inline-block;}
+  h1,h2,h3{text-wrap:balance;line-height:1.18;font-weight:700;letter-spacing:-.01em;}
+  h2{font-size:29px;margin:0 0 4px;}
+  h3{font-size:19px;margin:0 0 6px;}
+  p{margin:0 0 16px;max-width:66ch;}
+  .lead{font-size:19px;color:var(--ink);}
+  .muted{color:var(--ink-2);}
+
+  /* top bar */
+  header.top{border-bottom:1px solid var(--line);background:rgba(234,236,231,.85);backdrop-filter:blur(6px);position:sticky;top:0;z-index:10;}
+  .top .wrap{display:flex;align-items:center;justify-content:space-between;height:58px;gap:16px;}
+  .brand{display:flex;align-items:center;gap:11px;font-family:var(--mono);font-size:14px;letter-spacing:.02em;border:0;}
+  .brand .dot{width:11px;height:11px;border-radius:50%;background:var(--teal);box-shadow:0 0 0 3px rgba(11,119,103,.18);}
+  .top nav{display:flex;gap:20px;font-family:var(--mono);font-size:13px;}
+  .top nav a{border:0;color:var(--ink-2);}
+  .top nav a:hover{color:var(--teal-deep);}
+  @media(max-width:680px){.top nav{display:none;}}
+
+  /* hero */
+  .hero{padding:64px 0 40px;}
+  .hero h1{font-size:44px;margin:18px 0 20px;}
+  .hero h1 .warm{color:var(--teal-deep);}
+  .hero .lead{max-width:60ch;}
+  .tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px;}
+
+  /* signal pipeline */
+  .pipe-frame{margin:40px 0 8px;border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:22px 20px 18px;overflow-x:auto;}
+  .pipe-label{font-family:var(--mono);font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);margin-bottom:16px;}
+  .pipe{position:relative;display:flex;align-items:stretch;gap:0;min-width:640px;}
+  .track{position:absolute;left:6%;right:6%;top:50%;height:2px;background:var(--line-strong);overflow:hidden;}
+  .track::after{content:"";position:absolute;top:0;left:-40%;width:40%;height:100%;
+    background:linear-gradient(90deg,transparent,var(--teal),transparent);animation:sweep 3.4s linear infinite;}
+  .node{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;z-index:1;}
+  .node .bead{width:14px;height:14px;border-radius:50%;background:var(--surface);border:2px solid var(--teal);}
+  .node.edge .bead{border-color:var(--copper);}
+  .node .nm{font-size:13.5px;font-weight:600;}
+  .node .sub{font-family:var(--mono);font-size:11px;color:var(--ink-3);}
+  @keyframes sweep{from{left:-40%;}to{left:100%;}}
+  @media(prefers-reduced-motion:reduce){.track::after{animation:none;left:30%;}}
+
+  /* sections */
+  section{padding:52px 0;border-top:1px solid var(--line);}
+  .sec-head{margin-bottom:28px;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:22px;}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;}
+  @media(max-width:720px){.grid2,.grid3{grid-template-columns:1fr;}}
+
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:20px;}
+  .card h3{display:flex;align-items:baseline;gap:10px;}
+  .card .tag{font-family:var(--mono);font-size:11px;color:var(--copper);letter-spacing:.04em;}
+  .card p{font-size:15px;color:var(--ink-2);margin-bottom:0;}
+
+  /* spec list */
+  .spec{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:0;}
+  .spec li{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-top:1px dashed var(--line);font-size:14.5px;}
+  .spec li:first-child{border-top:0;}
+  .spec .k{font-family:var(--mono);font-size:12.5px;color:var(--ink-2);letter-spacing:.02em;}
+  .spec .v{text-align:right;color:var(--ink);}
+
+  /* callout */
+  .note{border-left:3px solid var(--copper);background:rgba(178,94,55,.06);padding:14px 18px;border-radius:0 5px 5px 0;margin:20px 0 0;}
+  .note p{font-size:15px;margin:0;color:var(--ink);}
+  .note .k{font-family:var(--mono);font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--copper);display:block;margin-bottom:4px;}
+
+  /* architecture rows */
+  .arch{display:flex;flex-direction:column;gap:0;border:1px solid var(--line);border-radius:6px;overflow:hidden;}
+  .layer{display:grid;grid-template-columns:150px 1fr;gap:18px;padding:18px 20px;background:var(--surface);border-top:1px solid var(--line);}
+  .layer:first-child{border-top:0;}
+  .layer .who{font-family:var(--mono);font-size:13px;color:var(--teal-deep);letter-spacing:.02em;}
+  .layer .what{font-size:15px;color:var(--ink-2);}
+  .layer .what b{color:var(--ink);font-weight:600;}
+  @media(max-width:560px){.layer{grid-template-columns:1fr;gap:6px;}}
+
+  /* phases */
+  .phase{display:grid;grid-template-columns:64px 1fr;gap:20px;padding:20px 0;border-top:1px solid var(--line);}
+  .phase:first-of-type{border-top:0;}
+  .phase .idx{font-family:var(--mono);font-size:13px;color:var(--copper);letter-spacing:.06em;padding-top:3px;}
+  .phase h3{margin-bottom:4px;}
+  .phase p{font-size:15px;color:var(--ink-2);margin:0;}
+
+  /* questions */
+  .qblock{margin-top:24px;}
+  .qhead{font-family:var(--mono);font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--teal-deep);
+    display:flex;align-items:center;gap:10px;margin:0 0 12px;}
+  .qhead .bar{height:1px;flex:1;background:var(--line);}
+  .qlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:11px;}
+  .qlist li{position:relative;padding-left:24px;font-size:15.5px;color:var(--ink);max-width:70ch;}
+  .qlist li::before{content:"›";position:absolute;left:6px;top:-1px;color:var(--copper);font-family:var(--mono);font-weight:700;}
+
+  /* footer */
+  footer{border-top:1px solid var(--line);padding:48px 0 60px;}
+  .foot-card{background:var(--ink);color:#E7EBE8;border-radius:8px;padding:30px 28px;}
+  .foot-card .eyebrow{color:#7FD3C4;}
+  .foot-card .eyebrow::before{background:var(--copper);}
+  .foot-card h2{color:#F3F6F3;margin-top:14px;}
+  .foot-card p{color:#B9C2BC;max-width:64ch;}
+  .foot-card a{color:#8FE0D1;border-color:rgba(143,224,209,.4);}
+  .meta{margin-top:22px;font-family:var(--mono);font-size:12.5px;color:var(--ink-3);display:flex;flex-wrap:wrap;gap:8px 20px;}
+
+  .reveal{opacity:0;transform:translateY(14px);transition:opacity .6s ease,transform .6s ease;}
+  .reveal.in{opacity:1;transform:none;}
+  @media(prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none;}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top"><span class="dot"></span>robot · 桌面 AI 陪伴机器人</a>
+    <nav>
+      <a href="#idea">构想</a>
+      <a href="#arch">架构</a>
+      <a href="#hw">硬件</a>
+      <a href="#ai">AI</a>
+      <a href="#plan">分阶段</a>
+      <a href="#q">一起想</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="wrap">
+      <span class="eyebrow">开源硬件 · 语音 AI · 从 0 到 1</span>
+      <h1>做一台会讲广东话、会提醒、<br><span class="warm">会记得你</span>的桌面机器人。</h1>
+      <p class="lead muted">用现成的开源硬件（<span class="chip">ESP32-S3</span> <span class="chip">M5Stack</span>）加上大模型，做一个能陪独居 / 双老家庭聊天、提醒吃药覆诊、让在外的子女安心的桌面伙伴。不是又一个"一问一答"的音箱——我们想让它有记忆、会学习你的习惯。</p>
+
+      <div class="pipe-frame" aria-label="语音链路示意">
+        <div class="pipe-label">voice pipeline · 端到端目标 &lt; 1.5s</div>
+        <div class="pipe">
+          <div class="track"></div>
+          <div class="node edge"><span class="bead"></span><span class="nm">唤醒词</span><span class="sub">端侧 · ESP-SR</span></div>
+          <div class="node"><span class="bead"></span><span class="nm">录音串流</span><span class="sub">I2S · Opus</span></div>
+          <div class="node"><span class="bead"></span><span class="nm">粤语 ASR</span><span class="sub">SenseVoice</span></div>
+          <div class="node"><span class="bead"></span><span class="nm">大模型</span><span class="sub">DeepSeek / Kimi</span></div>
+          <div class="node"><span class="bead"></span><span class="nm">TTS</span><span class="sub">语音合成</span></div>
+          <div class="node edge"><span class="bead"></span><span class="nm">喇叭</span><span class="sub">播放</span></div>
+        </div>
+      </div>
+
+      <div class="tags">
+        <span class="chip">xiaozhi-esp32</span>
+        <span class="chip">M5Stack CoreS3</span>
+        <span class="chip">粤语 ASR</span>
+        <span class="chip">DeepSeek / Qwen / Kimi</span>
+        <span class="chip">FastAPI</span>
+        <span class="chip">mmWave 雷达</span>
+        <span class="chip">Claude Code / Codex</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- IDEA -->
+  <section id="idea">
+    <div class="wrap reveal">
+      <div class="sec-head">
+        <span class="eyebrow">构想</span>
+        <h2>我们想做什么，为什么做</h2>
+      </div>
+      <p>家里的老人家，子女常常不在身边；社工人手有限；很多情况不是"紧急"，只是<b>没人早一点知道</b>——今天有没有起身、有没有吃药、有没有回应。老人家不想学复杂的 App，但愿意用广东话讲两句。</p>
+      <p>所以第一版只做好三件最实在的事：</p>
+      <div class="grid3" style="margin-top:6px">
+        <div class="card"><h3>粤语日常对话 <span class="tag">chat</span></h3><p>用自然广东话问候、聊天、答简单问题。语音是最低门槛的入口——不用打字、不用视力、不用手指灵活。</p></div>
+        <div class="card"><h3>提醒 &amp; check-in <span class="tag">remind</span></h3><p>服药 / 覆诊提醒，每日固定时间问候，记录有没有回应。</p></div>
+        <div class="card"><h3>家人通知 <span class="tag">notify</span></h3><p>长时间无回应、按下一键通知、提醒未确认时，把状态推送给子女或社工。</p></div>
+      </div>
+      <div class="note">
+        <span class="k">真正的差异化</span>
+        <p>如果只是"问天气、放首歌"，其实不如手机里的小爱同学。我们想让它<b>有记忆、会学习你的习惯</b>——记得子女的名字、重要的日子、你平时讲开的嘢，越用越像一个认识你的伙伴。这一块（记忆 / 性格）才是产品的灵魂，也是最好玩、最难做的部分。</p>
+      </div>
+      <p class="muted" style="margin-top:20px;font-size:15px">这是探索阶段，很多东西还没定死。正因为这样，才有得玩——你的想法真的能影响它长成什么样。</p>
+    </div>
+  </section>
+
+  <!-- ARCHITECTURE -->
+  <section id="arch">
+    <div class="wrap reveal">
+      <div class="sec-head">
+        <span class="eyebrow">整体架构</span>
+        <h2>三层：设备端 · 云端 · 家人端</h2>
+      </div>
+      <div class="arch">
+        <div class="layer">
+          <div class="who">// 设备端 · ESP32</div>
+          <div class="what"><b>本地做实时和离线的事：</b>唤醒词识别（ESP-SR）、录音 / 播放、屏幕表情、舵机转头、RTC 提醒闹钟（断网也能响）。</div>
+        </div>
+        <div class="layer">
+          <div class="who">// 云端 · 语音 + AI</div>
+          <div class="what"><b>做重的推理：</b>粤语 ASR → 大模型路由 → TTS；长期<b>记忆库</b>；提醒排程与通知引擎。可自建后端（把数据握在自己手里）。</div>
+        </div>
+        <div class="layer">
+          <div class="who">// 家人端</div>
+          <div class="what"><b>让子女 / 社工安心：</b>Telegram / WhatsApp 通知（MVP）；日后再做家属 App 或机构 dashboard。</div>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:18px;font-size:15px">原则：能在设备端本地做的（唤醒、提醒）就本地做；重的（识别、大模型）放云端。站在开源项目 <a href="https://github.com/78/xiaozhi-esp32">xiaozhi-esp32</a>（MIT）的肩膀上，不从零造轮子。</p>
+    </div>
+  </section>
+
+  <!-- HARDWARE -->
+  <section id="hw">
+    <div class="wrap reveal">
+      <div class="sec-head">
+        <span class="eyebrow">硬件 · 我们为什么押 ESP32 / M5Stack</span>
+        <h2>用积木，先砌出来再说</h2>
+      </div>
+
+      <h3 style="margin-top:6px">ESP32-S3——便宜、生态大、天生为联网而生</h3>
+      <p><span class="mono">ESP32-S3</span> 是乐鑫（Espressif，上海）的主流 MCU：双核 240MHz、自带 Wi-Fi + 蓝牙、带 PSRAM、有向量指令能跑端侧唤醒词。一片十几到几十块钱，是 IoT / 创客界的事实标准，而且我们要用的开源固件 <span class="mono">xiaozhi-esp32</span> 原生就支持它。</p>
+
+      <h3 style="margin-top:22px">M5Stack——把硬件变成"积木"</h3>
+      <p>M5Stack 的理念是 <b>5×5cm 可堆叠模块</b>：一个 Core 主机 + 一堆 Unit（传感器 / 音频 / 雷达）用 Grove 接口即插即用。意思是——<b>MVP 阶段你几乎不用自己画 PCB</b>，买现成模块几天就能砌出一台能 demo 的真机；等要量产，再迁到自制 PCB / ODM。这正是为什么一个人也能把原型做出来。</p>
+
+      <div class="grid2" style="margin-top:20px">
+        <div class="card">
+          <h3>M5Stack CoreS3 <span class="tag">主控候选</span></h3>
+          <p>ESP32-S3 + 2 吋触摸屏 + 摄像头 + 双麦 + 扬声器 + IMU，一体式。刷上 xiaozhi 就能跑对话，是最快的起点。</p>
+        </div>
+        <div class="card">
+          <h3>StackChan <span class="tag">形态候选</span></h3>
+          <p>会转头、有表情屏、双麦、摄像头的开源桌面机器人——基本上就是我们想要的"桌面伙伴"形态。</p>
+        </div>
+        <div class="card">
+          <h3>音频链路 <span class="tag">ES8311</span></h3>
+          <p>ES8311 codec + 麦克风阵列 + 喇叭，负责"听得清、讲得响"。远场拾音、回声消除是关键难点。</p>
+        </div>
+        <div class="card">
+          <h3>mmWave 毫米波雷达 <span class="tag">在场 / 久坐</span></h3>
+          <p>做"人在不在 / 久坐 / 跌倒提醒"，不用摄像头——私隐更好、家人接受度更高。（跌倒只做提示、不承诺准确率。）</p>
+        </div>
+      </div>
+
+      <div class="note">
+        <span class="k">硬件要买哪些（起步清单，也想听你意见）</span>
+        <p>一个能 demo 的最小组合大概是：<b>CoreS3（或 StackChan）</b> + <b>麦克风 / 喇叭（ES8311）</b> + <b>舵机 ×1–2（转头）</b> +（可选）<b>mmWave 雷达 Unit</b>。固件用 <span class="mono">xiaozhi-esp32</span>。这只是我们的起点——真机选型你怎么看？见文末"一起想"。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- AI -->
+  <section id="ai">
+    <div class="wrap reveal">
+      <div class="sec-head">
+        <span class="eyebrow">AI</span>
+        <h2>语音链路、模型路由、记忆，还有——我们怎么用 AI 干活</h2>
+      </div>
+
+      <ul class="spec" style="margin-bottom:24px">
+        <li><span class="k">语音链路</span><span class="v">端侧唤醒 → 串流上云 → 粤语 ASR → 大模型 → TTS → 播放（目标端到端 &lt; 1.5s）</span></li>
+        <li><span class="k">ASR · 粤语</span><span class="v">SenseVoice / FunASR，专门处理广东话；高龄口音是要真机验证的第一件事</span></li>
+        <li><span class="k">大模型路由</span><span class="v">日常闲聊走 DeepSeek（便宜到接近免费），复杂 / 长记忆升级 Kimi / Qwen</span></li>
+        <li><span class="k">记忆系统</span><span class="v">用 RAG / 长期记忆记住习惯、家人、日程——产品的灵魂，不是接个 API 那么简单</span></li>
+        <li><span class="k">成本大头</span><span class="v">不是大模型 token，而是 ASR/TTS + 4G/客服——要早点算清楚</span></li>
+      </ul>
+
+      <div class="note">
+        <span class="k">我们是一支用 AI 干活的团队</span>
+        <p>团队日常用 <span class="mono">Claude Code</span> / <span class="mono">Codex</span> / <span class="mono">DeepSeek</span> 辅助开发——查资料、读别人的开源代码、生成骨架、debug。站在 xiaozhi 这类开源项目上快速迭代。<b>会用 AI 帮自己学习和写代码，在这里比"经验"更重要。</b>我们能给你资源（硬件 / API / 算力），但更看你能不能自己钻出来。</p>
+      </div>
+
+      <p class="muted" style="margin-top:20px;font-size:15px"><b>诚实的难点：</b>高龄长者的广东话（懒音、夹杂英文数字、听力弱、远场噪声）识别率，是整个产品的地基。这一条我们要拿真机、真长者去测——所以它既是技术挑战，也是最先要验证的假设。</p>
+    </div>
+  </section>
+
+  <!-- PLAN -->
+  <section id="plan">
+    <div class="wrap reveal">
+      <div class="sec-head">
+        <span class="eyebrow">分阶段 · 这是我们的初步想法</span>
+        <h2>怎么一步步做出来</h2>
+      </div>
+      <div class="phase">
+        <div class="idx">P0</div>
+        <div><h3>粤语对话跑通</h3><p>CoreS3 刷 <span class="mono">xiaozhi-esp32</span>，接云端 ASR + 大模型 + TTS，能用广东话一来一回。先证明"讲得通、听得懂"。</p></div>
+      </div>
+      <div class="phase">
+        <div class="idx">P1</div>
+        <div><h3>提醒 + check-in + 通知</h3><p>服药 / 覆诊提醒、每日问候、无回应事件，推送到 Telegram。变成一个真的有用的东西。</p></div>
+      </div>
+      <div class="phase">
+        <div class="idx">P2</div>
+        <div><h3>记忆系统</h3><p>记住习惯、家人、日程，主动问候。让它从"音箱"变成"认识你的伙伴"。</p></div>
+      </div>
+      <div class="phase">
+        <div class="idx">P3</div>
+        <div><h3>在场 / 久坐提示（beta）</h3><p>接 mmWave 雷达做在场 / 久坐 / 疑似跌倒<b>提示</b>——不用镜头，不承诺准确率。</p></div>
+      </div>
+      <div class="phase">
+        <div class="idx">P4</div>
+        <div><h3>家庭 / 机构试用</h3><p>拿几台到真实家庭或长者中心外借试用，收集留存、安装、误报、客服数据，再谈规模。</p></div>
+      </div>
+      <p class="muted" style="margin-top:18px;font-size:15px">这只是一条草稿路线。你会怎么改？你会先做哪一步去验证概念？</p>
+    </div>
+  </section>
+
+  <!-- QUESTIONS -->
+  <section id="q">
+    <div class="wrap reveal">
+      <div class="sec-head">
+        <span class="eyebrow">一起想</span>
+        <h2>还没有答案的几个问题——想听你怎么看</h2>
+      </div>
+      <p class="muted">这个项目很多地方没有标准答案。如果你看到这里觉得手痒，我们很想听你对下面几条的想法——<b>不用完美，讲你的思路就好</b>。（顺带说：这也是我们判断一个人合不合适最好的方式。）</p>
+
+      <div class="qblock">
+        <div class="qhead">设计 <span class="bar"></span></div>
+        <ul class="qlist">
+          <li>怎样让一个不想学新东西的长者，愿意每天主动跟它讲嘢？（表情？声音？主动问候？习惯养成？）</li>
+          <li>"记忆 / 性格"该怎么设计，才既贴心、又不会让人觉得"它记得太多、好阴森"？</li>
+          <li>屏幕表情 vs 实体动作（舵机转头）——哪个对建立情感依附更重要？</li>
+        </ul>
+      </div>
+
+      <div class="qblock">
+        <div class="qhead">硬件 <span class="bar"></span></div>
+        <ul class="qlist">
+          <li>第一台 demo，你会选 CoreS3、StackChan、还是自己砌？为什么？</li>
+          <li>在场 / 跌倒检测，你会用 mmWave 雷达还是摄像头？（私隐 vs 成本 vs 准确率怎么权衡）</li>
+          <li>给你一个有限的预算做一台能 demo 的真机，你的 BOM 会怎么买？</li>
+        </ul>
+      </div>
+
+      <div class="qblock">
+        <div class="qhead">分阶段 <span class="bar"></span></div>
+        <ul class="qlist">
+          <li>如果由你规划，上面那条 P0–P4 你会怎么改？顺序对吗？</li>
+          <li>头两个星期，你会先做哪一件事去验证这个概念站不站得住？</li>
+          <li>粤语高龄识别率如果达不到可用，你会怎么办？（换方案？降范围？）</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap reveal">
+    <div class="foot-card">
+      <span class="eyebrow">想一起做？</span>
+      <h2>我们是个很小、用 AI 干活的团队。</h2>
+      <p>资源（硬件 / API / 算力）我们有，缺的是一个够好奇、肯自己钻的人。无论你是不是应届、有没有经验——如果这个项目让你手痒，欢迎来聊。最好的开场白，是你对上面"一起想"里任何一条的看法。</p>
+      <div class="meta">
+        <span>// ESP32-S3 · M5Stack</span>
+        <span>// xiaozhi-esp32 · 粤语 ASR · DeepSeek</span>
+        <span>// 联系方式：请填 &lt;BOSS 直聘 / 邮箱&gt;</span>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script>
+  (function(){
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var els = document.querySelectorAll('.reveal');
+    if (!('IntersectionObserver' in window)) { els.forEach(function(e){e.classList.add('in');}); return; }
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(en){ if(en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); } });
+    }, {threshold:0.12});
+    els.forEach(function(e){ io.observe(e); });
+  })();
+</script>
+
+</body>
+</html>
