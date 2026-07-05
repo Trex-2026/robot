@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>桌面 AI 语音陪伴机器人 · 项目构想</title>
-<meta name="description" content="用 ESP32 / M5Stack 开源硬件 + 大模型，做一台会讲广东话、会提醒、会记得你的桌面陪伴机器人。这是一个从 0 到 1 的项目。" />
+<title>桌面 AI 陪伴机器人（语音 + YOLO 视觉）· 项目构想</title>
+<meta name="description" content="用 ESP32 / M5Stack 开源硬件 + 大模型，做一台会讲广东话、会提醒、会记得你的桌面陪伴机器人；跌倒识别用 YOLO 跑在边缘盒 / 云端。从 0 到 1 的项目。" />
 <style>
   :root{
     --paper:#EAECE7;
@@ -74,6 +74,7 @@
   .track{position:absolute;left:6%;right:6%;top:50%;height:2px;background:var(--line-strong);overflow:hidden;}
   .track::after{content:"";position:absolute;top:0;left:-40%;width:40%;height:100%;
     background:linear-gradient(90deg,transparent,var(--teal),transparent);animation:sweep 3.4s linear infinite;}
+  .track.warm::after{background:linear-gradient(90deg,transparent,var(--copper),transparent);animation-duration:3.9s;}
   .node{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;z-index:1;}
   .node .bead{width:14px;height:14px;border-radius:50%;background:var(--surface);border:2px solid var(--teal);}
   .node.edge .bead{border-color:var(--copper);}
@@ -98,7 +99,7 @@
   .spec{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:0;}
   .spec li{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-top:1px dashed var(--line);font-size:14.5px;}
   .spec li:first-child{border-top:0;}
-  .spec .k{font-family:var(--mono);font-size:12.5px;color:var(--ink-2);letter-spacing:.02em;}
+  .spec .k{font-family:var(--mono);font-size:12.5px;color:var(--ink-2);letter-spacing:.02em;white-space:nowrap;}
   .spec .v{text-align:right;color:var(--ink);}
 
   /* callout */
@@ -155,7 +156,7 @@
       <a href="#idea">构想</a>
       <a href="#arch">架构</a>
       <a href="#hw">硬件</a>
-      <a href="#ai">AI</a>
+      <a href="#ai">AI · 视觉</a>
       <a href="#plan">分阶段</a>
       <a href="#q">一起想</a>
     </nav>
@@ -167,9 +168,9 @@
   <!-- HERO -->
   <div class="hero">
     <div class="wrap">
-      <span class="eyebrow">开源硬件 · 语音 AI · 从 0 到 1</span>
+      <span class="eyebrow">开源硬件 · 语音 + 视觉 AI · 从 0 到 1</span>
       <h1>做一台会讲广东话、会提醒、<br><span class="warm">会记得你</span>的桌面机器人。</h1>
-      <p class="lead muted">用现成的开源硬件（<span class="chip">ESP32-S3</span> <span class="chip">M5Stack</span>）加上大模型，做一个能陪独居 / 双老家庭聊天、提醒吃药覆诊、让在外的子女安心的桌面伙伴。不是又一个"一问一答"的音箱——我们想让它有记忆、会学习你的习惯。</p>
+      <p class="lead muted">用现成的开源硬件（<span class="chip">ESP32-S3</span> <span class="chip">M5Stack</span>）加上大模型，做一个能陪独居 / 双老家庭聊天、提醒吃药覆诊、让在外的子女安心的桌面伙伴。语音之外，还用 <span class="chip">YOLO</span> 做跌倒识别（跑在边缘盒 / 云端）。不是又一个"一问一答"的音箱——我们想让它有记忆、会学习你的习惯。</p>
 
       <div class="pipe-frame" aria-label="语音链路示意">
         <div class="pipe-label">voice pipeline · 端到端目标 &lt; 1.5s</div>
@@ -189,8 +190,9 @@
         <span class="chip">M5Stack CoreS3</span>
         <span class="chip">粤语 ASR</span>
         <span class="chip">DeepSeek / Qwen / Kimi</span>
+        <span class="chip">YOLO 跌倒识别</span>
+        <span class="chip">TensorRT / ONNX 边缘推理</span>
         <span class="chip">FastAPI</span>
-        <span class="chip">mmWave 雷达</span>
         <span class="chip">Claude Code / Codex</span>
       </div>
     </div>
@@ -203,12 +205,12 @@
         <span class="eyebrow">构想</span>
         <h2>我们想做什么，为什么做</h2>
       </div>
-      <p>家里的老人家，子女常常不在身边；社工人手有限；很多情况不是"紧急"，只是<b>没人早一点知道</b>——今天有没有起身、有没有吃药、有没有回应。老人家不想学复杂的 App，但愿意用广东话讲两句。</p>
+      <p>家里的老人家，子女常常不在身边；社工人手有限；很多情况不是"紧急"，只是<b>没人早一点知道</b>——今天有没有起身、有没有吃药、有没有回应、有没有跌倒。老人家不想学复杂的 App，但愿意用广东话讲两句。</p>
       <p>所以第一版只做好三件最实在的事：</p>
       <div class="grid3" style="margin-top:6px">
         <div class="card"><h3>粤语日常对话 <span class="tag">chat</span></h3><p>用自然广东话问候、聊天、答简单问题。语音是最低门槛的入口——不用打字、不用视力、不用手指灵活。</p></div>
         <div class="card"><h3>提醒 &amp; check-in <span class="tag">remind</span></h3><p>服药 / 覆诊提醒，每日固定时间问候，记录有没有回应。</p></div>
-        <div class="card"><h3>家人通知 <span class="tag">notify</span></h3><p>长时间无回应、按下一键通知、提醒未确认时，把状态推送给子女或社工。</p></div>
+        <div class="card"><h3>家人通知 <span class="tag">notify</span></h3><p>长时间无回应、疑似跌倒、按下一键通知时，把状态推送给子女或社工。</p></div>
       </div>
       <div class="note">
         <span class="k">真正的差异化</span>
@@ -223,23 +225,23 @@
     <div class="wrap reveal">
       <div class="sec-head">
         <span class="eyebrow">整体架构</span>
-        <h2>三层：设备端 · 云端 · 家人端</h2>
+        <h2>三层：设备端 · 边缘/云 · 家人端</h2>
       </div>
       <div class="arch">
         <div class="layer">
           <div class="who">// 设备端 · ESP32</div>
-          <div class="what"><b>本地做实时和离线的事：</b>唤醒词识别（ESP-SR）、录音 / 播放、屏幕表情、舵机转头、RTC 提醒闹钟（断网也能响）。</div>
+          <div class="what"><b>本地做实时和离线的事：</b>唤醒词识别（ESP-SR）、录音 / 播放、摄像头取帧、屏幕表情、舵机转头、RTC 提醒闹钟（断网也能响）。<b>ESP32 只取帧、不跑重模型。</b></div>
         </div>
         <div class="layer">
-          <div class="who">// 云端 · 语音 + AI</div>
-          <div class="what"><b>做重的推理：</b>粤语 ASR → 大模型路由 → TTS；长期<b>记忆库</b>；提醒排程与通知引擎。可自建后端（把数据握在自己手里）。</div>
+          <div class="who">// 边缘 / 云 · AI</div>
+          <div class="what"><b>做重的推理：</b>粤语 ASR → 大模型路由 → TTS；<b>YOLO + 姿态估计做跌倒识别</b>（跑在边缘盒如 Jetson，或云端）；长期<b>记忆库</b>；提醒排程与通知引擎。可自建后端（把数据握在自己手里）。</div>
         </div>
         <div class="layer">
           <div class="who">// 家人端</div>
           <div class="what"><b>让子女 / 社工安心：</b>Telegram / WhatsApp 通知（MVP）；日后再做家属 App 或机构 dashboard。</div>
         </div>
       </div>
-      <p class="muted" style="margin-top:18px;font-size:15px">原则：能在设备端本地做的（唤醒、提醒）就本地做；重的（识别、大模型）放云端。站在开源项目 <a href="https://github.com/78/xiaozhi-esp32">xiaozhi-esp32</a>（MIT）的肩膀上，不从零造轮子。</p>
+      <p class="muted" style="margin-top:18px;font-size:15px">原则：能在设备端本地做的（唤醒、提醒、取帧）就本地做；重的（语音识别、大模型、YOLO 视觉）放边缘盒或云端。语音部分站在开源项目 <a href="https://github.com/78/xiaozhi-esp32">xiaozhi-esp32</a>（MIT）的肩膀上，不从零造轮子。</p>
     </div>
   </section>
 
@@ -252,10 +254,10 @@
       </div>
 
       <h3 style="margin-top:6px">ESP32-S3——便宜、生态大、天生为联网而生</h3>
-      <p><span class="mono">ESP32-S3</span> 是乐鑫（Espressif，上海）的主流 MCU：双核 240MHz、自带 Wi-Fi + 蓝牙、带 PSRAM、有向量指令能跑端侧唤醒词。一片十几到几十块钱，是 IoT / 创客界的事实标准，而且我们要用的开源固件 <span class="mono">xiaozhi-esp32</span> 原生就支持它。</p>
+      <p><span class="mono">ESP32-S3</span> 是乐鑫（Espressif，上海）的主流 MCU：双核 240MHz、自带 Wi-Fi + 蓝牙、带 PSRAM、有向量指令能跑端侧唤醒词。一片十几到几十块钱，是 IoT / 创客界的事实标准，而且我们要用的开源固件 <span class="mono">xiaozhi-esp32</span> 原生就支持它。<b>注意：ESP32 跑不动完整 YOLO / 大模型</b>——所以视觉和语音的重推理都放边缘盒或云端，ESP32 只负责取帧、录音、联网和执行。</p>
 
       <h3 style="margin-top:22px">M5Stack——把硬件变成"积木"</h3>
-      <p>M5Stack 的理念是 <b>5×5cm 可堆叠模块</b>：一个 Core 主机 + 一堆 Unit（传感器 / 音频 / 雷达）用 Grove 接口即插即用。意思是——<b>MVP 阶段你几乎不用自己画 PCB</b>，买现成模块几天就能砌出一台能 demo 的真机；等要量产，再迁到自制 PCB / ODM。这正是为什么一个人也能把原型做出来。</p>
+      <p>M5Stack 的理念是 <b>5×5cm 可堆叠模块</b>：一个 Core 主机 + 一堆 Unit（传感器 / 音频 / 摄像头 / 雷达）用 Grove 接口即插即用。意思是——<b>MVP 阶段你几乎不用自己画 PCB</b>，买现成模块几天就能砌出一台能 demo 的真机；等要量产，再迁到自制 PCB / ODM。这正是为什么一个人也能把原型做出来。</p>
 
       <div class="grid2" style="margin-top:20px">
         <div class="card">
@@ -267,44 +269,57 @@
           <p>会转头、有表情屏、双麦、摄像头的开源桌面机器人——基本上就是我们想要的"桌面伙伴"形态。</p>
         </div>
         <div class="card">
-          <h3>音频链路 <span class="tag">ES8311</span></h3>
-          <p>ES8311 codec + 麦克风阵列 + 喇叭，负责"听得清、讲得响"。远场拾音、回声消除是关键难点。</p>
+          <h3>摄像头 + 边缘盒 <span class="tag">YOLO 跌倒识别</span></h3>
+          <p>ESP32-CAM / CoreS3 取帧，<b>YOLO + 姿态估计跑在边缘盒（如 Jetson）或云端</b>做跌倒识别。可用 TensorRT / ONNX 量化把模型压小、跑快。只做<b>提示</b>，不承诺准确率。</p>
         </div>
         <div class="card">
-          <h3>mmWave 毫米波雷达 <span class="tag">在场 / 久坐</span></h3>
-          <p>做"人在不在 / 久坐 / 跌倒提醒"，不用摄像头——私隐更好、家人接受度更高。（跌倒只做提示、不承诺准确率。）</p>
+          <h3>mmWave 雷达 <span class="tag">无镜头选项</span></h3>
+          <p>不想上摄像头的家庭，可用毫米波雷达做"在场 / 久坐 / 疑似跌倒"——私隐更好、成本更低，但信息量比视觉少。</p>
         </div>
       </div>
 
       <div class="note">
         <span class="k">硬件要买哪些（起步清单，也想听你意见）</span>
-        <p>一个能 demo 的最小组合大概是：<b>CoreS3（或 StackChan）</b> + <b>麦克风 / 喇叭（ES8311）</b> + <b>舵机 ×1–2（转头）</b> +（可选）<b>mmWave 雷达 Unit</b>。固件用 <span class="mono">xiaozhi-esp32</span>。这只是我们的起点——真机选型你怎么看？见文末"一起想"。</p>
+        <p>一个能 demo 的最小组合大概是：<b>CoreS3（或 StackChan）</b> + <b>麦克风 / 喇叭（ES8311）</b> + <b>舵机 ×1–2（转头）</b> + <b>摄像头</b>，跌倒识别的 YOLO 跑在一台<b>边缘盒（如 Jetson Orin Nano）或云端 GPU</b>；不想上镜头就换 <b>mmWave 雷达 Unit</b>。固件用 <span class="mono">xiaozhi-esp32</span>。这只是我们的起点——真机选型、YOLO 放边缘还是云，你怎么看？见文末"一起想"。</p>
       </div>
     </div>
   </section>
 
-  <!-- AI -->
+  <!-- AI · VISION -->
   <section id="ai">
     <div class="wrap reveal">
       <div class="sec-head">
-        <span class="eyebrow">AI</span>
-        <h2>语音链路、模型路由、记忆，还有——我们怎么用 AI 干活</h2>
+        <span class="eyebrow">AI · 语音 + 视觉</span>
+        <h2>语音链路、YOLO 视觉、记忆，还有——我们怎么用 AI 干活</h2>
       </div>
 
-      <ul class="spec" style="margin-bottom:24px">
+      <div class="pipe-frame" aria-label="视觉跌倒识别链路示意">
+        <div class="pipe-label">vision pipeline · 跌倒识别（beta · 不承诺准确率）</div>
+        <div class="pipe">
+          <div class="track warm"></div>
+          <div class="node edge"><span class="bead"></span><span class="nm">摄像头取帧</span><span class="sub">ESP32-CAM</span></div>
+          <div class="node"><span class="bead"></span><span class="nm">边缘盒 / 云</span><span class="sub">Jetson / GPU</span></div>
+          <div class="node"><span class="bead"></span><span class="nm">YOLO + 姿态</span><span class="sub">TensorRT/ONNX</span></div>
+          <div class="node"><span class="bead"></span><span class="nm">跌倒判断</span><span class="sub">角度 · 时序</span></div>
+          <div class="node edge"><span class="bead"></span><span class="nm">通知家人</span><span class="sub">Telegram</span></div>
+        </div>
+      </div>
+
+      <ul class="spec" style="margin:22px 0 24px">
         <li><span class="k">语音链路</span><span class="v">端侧唤醒 → 串流上云 → 粤语 ASR → 大模型 → TTS → 播放（目标端到端 &lt; 1.5s）</span></li>
+        <li><span class="k">视觉 · 跌倒</span><span class="v">摄像头取帧 → 边缘盒/云 YOLO + 姿态 → 躯干角度/重心时序判断 → 疑似跌倒提示（beta）</span></li>
         <li><span class="k">ASR · 粤语</span><span class="v">SenseVoice / FunASR，专门处理广东话；高龄口音是要真机验证的第一件事</span></li>
         <li><span class="k">大模型路由</span><span class="v">日常闲聊走 DeepSeek（便宜到接近免费），复杂 / 长记忆升级 Kimi / Qwen</span></li>
         <li><span class="k">记忆系统</span><span class="v">用 RAG / 长期记忆记住习惯、家人、日程——产品的灵魂，不是接个 API 那么简单</span></li>
-        <li><span class="k">成本大头</span><span class="v">不是大模型 token，而是 ASR/TTS + 4G/客服——要早点算清楚</span></li>
+        <li><span class="k">边缘推理</span><span class="v">YOLO / ASR / TTS 用 TensorRT / ONNX Runtime 量化（INT8）压小跑快，部署到边缘盒</span></li>
       </ul>
 
       <div class="note">
         <span class="k">我们是一支用 AI 干活的团队</span>
-        <p>团队日常用 <span class="mono">Claude Code</span> / <span class="mono">Codex</span> / <span class="mono">DeepSeek</span> 辅助开发——查资料、读别人的开源代码、生成骨架、debug。站在 xiaozhi 这类开源项目上快速迭代。<b>会用 AI 帮自己学习和写代码，在这里比"经验"更重要。</b>我们能给你资源（硬件 / API / 算力），但更看你能不能自己钻出来。</p>
+        <p>团队日常用 <span class="mono">Claude Code</span> / <span class="mono">Codex</span> / <span class="mono">DeepSeek</span> 辅助开发——查资料、读别人的开源代码、生成骨架、debug。站在 xiaozhi、YOLO、Sherpa-ONNX 这些开源项目上快速迭代。<b>会用 AI 帮自己学习和写代码，在这里比"经验"更重要。</b>我们能给你资源（硬件 / API / 算力 / 边缘盒），但更看你能不能自己钻出来。</p>
       </div>
 
-      <p class="muted" style="margin-top:20px;font-size:15px"><b>诚实的难点：</b>高龄长者的广东话（懒音、夹杂英文数字、听力弱、远场噪声）识别率，是整个产品的地基。这一条我们要拿真机、真长者去测——所以它既是技术挑战，也是最先要验证的假设。</p>
+      <p class="muted" style="margin-top:20px;font-size:15px"><b>诚实的两个难点：</b>①高龄长者的广东话（懒音、夹杂英文数字、远场噪声）识别率，是整个产品的地基，要拿真机真长者去测。②跌倒识别用 YOLO 视觉信息最丰富，但要把老人家里的画面传到边缘盒 / 云——<b>私隐</b>和<b>成本</b>是真实代价；所以「摄像头 + YOLO」还是「mmWave 无镜头」，是要跟家庭一起权衡的产品决定，我们不预设答案。</p>
     </div>
   </section>
 
@@ -329,7 +344,7 @@
       </div>
       <div class="phase">
         <div class="idx">P3</div>
-        <div><h3>在场 / 久坐提示（beta）</h3><p>接 mmWave 雷达做在场 / 久坐 / 疑似跌倒<b>提示</b>——不用镜头，不承诺准确率。</p></div>
+        <div><h3>跌倒识别（beta）</h3><p>摄像头取帧 → 边缘盒 / 云跑 <b>YOLO + 姿态</b>做跌倒识别（ESP32 只取帧）；或用 <b>mmWave 雷达</b>做无镜头方案。只做<b>提示</b>，不承诺准确率。</p></div>
       </div>
       <div class="phase">
         <div class="idx">P4</div>
@@ -358,11 +373,11 @@
       </div>
 
       <div class="qblock">
-        <div class="qhead">硬件 <span class="bar"></span></div>
+        <div class="qhead">硬件 · 视觉 <span class="bar"></span></div>
         <ul class="qlist">
-          <li>第一台 demo，你会选 CoreS3、StackChan、还是自己砌？为什么？</li>
-          <li>在场 / 跌倒检测，你会用 mmWave 雷达还是摄像头？（私隐 vs 成本 vs 准确率怎么权衡）</li>
-          <li>给你一个有限的预算做一台能 demo 的真机，你的 BOM 会怎么买？</li>
+          <li>跌倒识别：摄像头 + YOLO（放<b>边缘盒</b>还是<b>云端</b>？）还是 mmWave 雷达？私隐、成本、准确率怎么权衡？</li>
+          <li>YOLO 要在有限算力上跑得动，你会怎么做（模型选型 / 量化 INT8 / 蒸馏 / 分辨率）？</li>
+          <li>第一台 demo，你会选 CoreS3、StackChan、还是自己砌？给你一个有限预算，BOM 怎么买？</li>
         </ul>
       </div>
 
@@ -371,7 +386,7 @@
         <ul class="qlist">
           <li>如果由你规划，上面那条 P0–P4 你会怎么改？顺序对吗？</li>
           <li>头两个星期，你会先做哪一件事去验证这个概念站不站得住？</li>
-          <li>粤语高龄识别率如果达不到可用，你会怎么办？（换方案？降范围？）</li>
+          <li>粤语高龄识别率、或跌倒误报如果太高，你会怎么办？（换方案？降范围？）</li>
         </ul>
       </div>
     </div>
@@ -384,10 +399,11 @@
     <div class="foot-card">
       <span class="eyebrow">想一起做？</span>
       <h2>我们是个很小、用 AI 干活的团队。</h2>
-      <p>资源（硬件 / API / 算力）我们有，缺的是一个够好奇、肯自己钻的人。无论你是不是应届、有没有经验——如果这个项目让你手痒，欢迎来聊。最好的开场白，是你对上面"一起想"里任何一条的看法。</p>
+      <p>资源（硬件 / API / 算力 / 边缘盒）我们有，缺的是一个够好奇、肯自己钻的人。无论你是不是应届、有没有经验——如果这个项目让你手痒，欢迎来聊。最好的开场白，是你对上面"一起想"里任何一条的看法。</p>
       <div class="meta">
         <span>// ESP32-S3 · M5Stack</span>
         <span>// xiaozhi-esp32 · 粤语 ASR · DeepSeek</span>
+        <span>// YOLO · TensorRT/ONNX 边缘推理</span>
         <span>// 联系方式：请填 &lt;BOSS 直聘 / 邮箱&gt;</span>
       </div>
     </div>
